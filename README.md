@@ -83,7 +83,7 @@ Each habit has a name, category, weekly target and optional notes. Pressing **Ma
 ### Prerequisites
 
 - Node.js 20.9 or newer
-- The [habit-tracker-server](https://github.com/ShreyaDhaytonde2309/habit-tracker-server) running locally
+- The [habit-tracker-server](https://github.com/ShreyaDhaytonde2309/habit-tracker-server) running locally. Use a version that includes priority, pinning and the longest streak
 
 ### Install and run
 
@@ -194,7 +194,6 @@ Tests sit next to the code in `__tests__` folders.
 ## Known limitations
 
 - **The sign-in is not secure.** The name and password are checked in the browser and the "signed in" state is a cookie anyone can create, so it only hides the pages from casual visitors. Do not rely on it to protect private data.
-- **Some features need a newer server.** Priority, pinning, the longest streak and the by-priority and pinned figures on the stats page are read from fields (`priority`, `pinned`, `longest_streak`, `by_priority`, `pinned_count`) that the current [habit-tracker-server](https://github.com/ShreyaDhaytonde2309/habit-tracker-server) does not return yet. With it, those settings are not saved, and the stats page fails to render because it reads `by_priority`. Pair this client with a server that provides those fields.
 - **`npm run lint` reports four `react-hooks/set-state-in-effect` errors** in the home, archive and theme toggle code. They do not affect the build or the tests.
 
 ## Troubleshooting
@@ -204,8 +203,7 @@ Tests sit next to the code in `__tests__` folders.
 | "Could not load habits. Is the API running?" | Start the server, and check `NEXT_PUBLIC_API_BASE_URL` points to it |
 | The browser reports a CORS error | Add this app's origin to the server's `CORS_ORIGINS` |
 | Redirected to the sign-in screen again and again | The `habit_auth` cookie is blocked or expired. Allow cookies for the site and sign in again |
-| The stats page shows an error | The server does not return `by_priority`. See [Known limitations](#known-limitations) |
-| Pins and priorities reset after a refresh | The server does not store them yet. See [Known limitations](#known-limitations) |
+| The stats page shows an error, or pins and priorities reset after a refresh | The server is older than the priority and pinning update. Update habit-tracker-server so it returns `priority`, `pinned`, `longest_streak`, `by_priority` and `pinned_count` |
 | Changing the API URL has no effect | Restart `npm run dev`, or rebuild for production |
 | Import reports 0 habits imported | The CSV needs a header row with a `name` column and at least one row with a name. Rows without a name are skipped |
 | `npm run build` fails to fetch fonts | The build downloads the Geist fonts from Google Fonts and needs internet access |
