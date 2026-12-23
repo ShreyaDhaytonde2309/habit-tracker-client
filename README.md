@@ -4,7 +4,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Vitest](https://img.shields.io/badge/tests-79%20passing-6E9F18?logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/tests-87%20passing-6E9F18?logo=vitest&logoColor=white)
 
 Web app for building daily habits. Add habits, mark them done each day, keep streaks alive with rest days, watch weekly goals, and look back at the last four weeks. It supports dark mode and remembers how you like your list sorted and filtered.
 
@@ -95,11 +95,11 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). You will be sent to the sign-in screen first.
+Before signing in, set `LOGIN_NAME` and `LOGIN_PASSWORD` in `.env.local` to values of your choice. Then open [http://localhost:3000](http://localhost:3000). You will be sent to the sign-in screen first.
 
 ### Sign in
 
-The sign-in is a simple gate for a personal app, not real authentication. The accepted name and password are constants at the top of `app/login/page.tsx`. Change them there before you deploy this anywhere public. See [Known limitations](#known-limitations).
+The sign-in is a simple gate for a personal app. The name and password come from the `LOGIN_NAME` and `LOGIN_PASSWORD` environment variables and are checked on the server, so they are not stored in the code or sent to the browser. If either variable is missing, every sign-in is refused. See [Known limitations](#known-limitations).
 
 ### Production build
 
@@ -113,8 +113,10 @@ npm start
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `NEXT_PUBLIC_API_BASE_URL` | no | `http://localhost:8000` | Base URL of the habit API |
+| `LOGIN_NAME` | yes | | Name accepted on the sign-in screen |
+| `LOGIN_PASSWORD` | yes | | Password accepted on the sign-in screen |
 
-Set it in `.env.local`. `NEXT_PUBLIC_` values are baked in at build time, so set it before `npm run build` for a production build. The server must allow this app's origin in its `CORS_ORIGINS`.
+Set them in `.env.local` for local use, and in your hosting platform's environment settings when you deploy. `NEXT_PUBLIC_` values are baked in at build time, so set those before `npm run build`. `LOGIN_NAME` and `LOGIN_PASSWORD` are read by the server while it runs; never give them a `NEXT_PUBLIC_` prefix, because that would publish them in the browser code. The server must allow this app's origin in its `CORS_ORIGINS`.
 
 ### Scripts
 
@@ -132,13 +134,13 @@ Set it in `.env.local`. `NEXT_PUBLIC_` values are baked in at build time, so set
 npm test
 ```
 
-79 tests in 14 files run in a simulated browser (jsdom) and never call the API.
+87 tests in 15 files run in a simulated browser (jsdom) and never call the API.
 
 | Area | Covered |
 |---|---|
 | `app/lib` | API client requests, filtering and sorting, history, CSV export, view preference storage, colour helpers |
 | `app/components` | Habit card (editing, freeze, duplicate, delete, progress and badges), form, list, stat card, stats summary, history strip |
-| `app/login` and `middleware.ts` | Sign-in behaviour and redirects for signed-out visitors |
+| `app/login`, `app/api/login` and `middleware.ts` | The sign-in form, the server-side credential check and redirects for signed-out visitors |
 
 ## How it works
 
@@ -150,7 +152,7 @@ npm test
 
 **Themes.** A small script in the root layout applies the saved theme before the page paints, so there is no flash. The toggle stores the choice in local storage under `theme`.
 
-**Sign-in.** The login page sets a `habit_auth` cookie for seven days. `middleware.ts` redirects every route except `/login` to the login page when the cookie is missing, and the logout button clears it.
+**Sign-in.** The login page posts the name and password to `/api/login`. That route compares them with the environment variables and, if they match, sets a `habit_auth` cookie for seven days. `middleware.ts` redirects every page except the login page to it when the cookie is missing, and the logout button clears the cookie.
 
 **Import and export.** Export builds the file in the browser from the habits currently loaded. Import reads the CSV by column name, skips rows without a name, falls back to the General category and a target of 7 for invalid values, and creates each habit through the API.
 
@@ -163,6 +165,7 @@ app/
 ├── history/page.tsx          28-day history
 ├── archive/page.tsx          Archived habits
 ├── login/page.tsx            Sign-in
+├── api/login/route.ts        Checks the name and password on the server
 ├── layout.tsx                Root layout, fonts, theme script
 ├── globals.css               Tailwind import and base styles
 ├── components/
@@ -193,7 +196,7 @@ Tests sit next to the code in `__tests__` folders.
 
 ## Known limitations
 
-- **The sign-in is not secure.** The name and password are checked in the browser and the "signed in" state is a cookie anyone can create, so it only hides the pages from casual visitors. Do not rely on it to protect private data.
+- **The sign-in is not secure.** The password is checked on the server, but the "signed in" state is a plain cookie that anyone can create by hand, and there is no limit on sign-in attempts. It only hides the pages from casual visitors. Do not rely on it to protect private data.
 - **`npm run lint` reports four `react-hooks/set-state-in-effect` errors** in the home, archive and theme toggle code. They do not affect the build or the tests.
 
 ## Troubleshooting
@@ -202,6 +205,7 @@ Tests sit next to the code in `__tests__` folders.
 |---|---|
 | "Could not load habits. Is the API running?" | Start the server, and check `NEXT_PUBLIC_API_BASE_URL` points to it |
 | The browser reports a CORS error | Add this app's origin to the server's `CORS_ORIGINS` |
+| "Sign-in is not configured." | Set both `LOGIN_NAME` and `LOGIN_PASSWORD`, then restart the server |
 | Redirected to the sign-in screen again and again | The `habit_auth` cookie is blocked or expired. Allow cookies for the site and sign in again |
 | The stats page shows an error, or pins and priorities reset after a refresh | The server is older than the priority and pinning update. Update habit-tracker-server so it returns `priority`, `pinned`, `longest_streak`, `by_priority` and `pinned_count` |
 | Changing the API URL has no effect | Restart `npm run dev`, or rebuild for production |

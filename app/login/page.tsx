@@ -3,22 +3,29 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-const VALID_NAME = "Shreya";
-const VALID_PASSWORD = "Shreya#23";
-
 export default function LoginPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (name === VALID_NAME && password === VALID_PASSWORD) {
-      document.cookie = "habit_auth=1; path=/; max-age=" + 60 * 60 * 24 * 7;
-      router.push("/");
-    } else {
-      setError("Invalid username or password.");
+    setError(null);
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, password }),
+      });
+      if (res.ok) {
+        router.push("/");
+        return;
+      }
+      const body = await res.json();
+      setError(body.error);
+    } catch {
+      setError("Could not sign in. Please try again.");
     }
   }
 

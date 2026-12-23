@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
-import { middleware } from "@/middleware";
+import { config, middleware } from "@/middleware";
 
 function requestTo(path: string, cookie?: string) {
   return new NextRequest(new URL(path, "http://localhost:3000"), {
@@ -24,5 +24,14 @@ describe("middleware", () => {
   it("passes the request through when the auth cookie is set", () => {
     const response = middleware(requestTo("/", "habit_auth=1"));
     expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("does not guard the login page or the login route", () => {
+    const matcher = new RegExp(`^${config.matcher[0]}$`);
+
+    expect(matcher.test("/login")).toBe(false);
+    expect(matcher.test("/api/login")).toBe(false);
+    expect(matcher.test("/")).toBe(true);
+    expect(matcher.test("/stats")).toBe(true);
   });
 });
