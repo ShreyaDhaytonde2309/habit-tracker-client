@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const pushMock = vi.fn();
@@ -9,14 +9,16 @@ vi.mock("next/navigation", () => ({
 
 import LoginPage from "@/app/login/page";
 
-function clearAuthCookie() {
-  document.cookie = "habit_auth=; path=/; max-age=0";
+async function signIn(name: string, password: string) {
+  await userEvent.type(screen.getByLabelText("Name"), name);
+  await userEvent.type(screen.getByLabelText("Password"), password);
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 }
 
 describe("LoginPage", () => {
   afterEach(() => {
     pushMock.mockClear();
-    clearAuthCookie();
+    vi.unstubAllGlobals();
   });
 
   it("renders name and password fields and a sign in button", () => {
@@ -26,24 +28,41 @@ describe("LoginPage", () => {
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
   });
 
-  it("shows an error and does not navigate on invalid credentials", async () => {
+  it("sends the typed credentials to the login route and navigates home", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
     render(<LoginPage />);
-    await userEvent.type(screen.getByLabelText("Name"), "wrong");
-    await userEvent.type(screen.getByLabelText("Password"), "wrong");
-    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(screen.getByText("Invalid username or password.")).toBeInTheDocument();
-    expect(pushMock).not.toHaveBeenCalled();
-    expect(document.cookie).not.toContain("habit_auth=1");
+    await signIn("test-user", "test-password");
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/"));
+    expect(fetchMock).toHaveBeenCalledWith("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "test-user", password: "test-password" }),
+    });
   });
 
-  it("sets the auth cookie and navigates home on valid credentials", async () => {
+  it("shows the server's error and does not navigate when sign in is refused", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ error: "Invalid username or password." }, { status: 401 }))
+    );
     render(<LoginPage />);
-    await userEvent.type(screen.getByLabelText("Name"), "Shreya");
-    await userEvent.type(screen.getByLabelText("Password"), "Shreya#23");
-    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(document.cookie).toContain("habit_auth=1");
-    expect(pushMock).toHaveBeenCalledWith("/");
+    await signIn("test-user", "wrong-password");
+
+    expect(await screen.findByText("Invalid username or password.")).toBeInTheDocument();
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("shows a general error when the request fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    render(<LoginPage />);
+
+    await signIn("test-user", "test-password");
+
+    expect(await screen.findByText("Could not sign in. Please try again.")).toBeInTheDocument();
+    expect(pushMock).not.toHaveBeenCalled();
   });
 });
